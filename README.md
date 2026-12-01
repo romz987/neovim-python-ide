@@ -120,7 +120,7 @@ NvChad поставляется с предустановленным набор
 - Пакеты Mason для автоматической установки
 
 `hl_override и hl_add`  
-
+    
 Раздел `hl_override` в base46 полностью переопределяет стили для указанных `highlight-групп`.  
 Раздел `hl_add` — дополняет существующие стили новыми, не заменяя их.  
 Просмотреть доступные для переопределения группы можно командами:  
@@ -141,45 +141,127 @@ NvChad поставляется с предустановленным набор
 
 ### Treesitter
 
-#### Для версии neovim 12+
+#### Установка и настройка парсеров
 
-Установить только необходимые парсеры:
-```bash
-TSInstall python requirements regex lua luap luau html css json jsonc bash markdown markdown_inline yaml toml dockerfile git_config git_rebase gitattributes gitcommit gitignore
-```
+Для установки парсеров добавить в `plugins/init.lua`:
 
-Установить все доступные парсеры:
-```bash
-TSInstallAll
-```
-
-#### Для версии neovim 11
-
-Плагин nvim-treesitter перешёл на ветку main по умолчанию. 
-Ветка main - это полный несовместимый рерайт nvim-treesitter, требующий neovim версии 12+ и использующий его новый API.  
-Чтобы обеспечить работу nvim-treesitter с neovim 11 необходимо принудительно переключить ветку nvim-treesitter на master 
-из которой доступна "старая" совместимая версия nvim-treesitter.  
-
-Для этого в файле `plugins/init.lua` нужно прописать следующий конфиг:  
 ```lua
+
+-- [romz987] nvim-treesitter: подсветка синтаксиса
 {
     "nvim-treesitter/nvim-treesitter",
-    branch = "master",
     lazy = false,
     build = ":TSUpdate",
     config = function()
-      require("nvim-treesitter.configs").setup({
-        -- необходимые для установки плагины прописать здесь
-        ensure_installed = { "html", "css", "bash", "python", "requirements", "regex", "lua", "luap", "luau", "json", "jsonc", "markdown", "markdown_inline", "yaml", "toml", "dockerfile", "git_config", "git_rebase", "gitattributes", "gitcommit", "gitignore" },
-        sync_install = true,
-        highlight = { enable = true },
-        indent = { enable = true },
+      -- Список парсеров для установки
+      require("nvim-treesitter").install {
+        "html",
+        "css",
+        "bash",
+        "javascript",
+        "typescript",
+        "python",
+        "requirements",
+        "regex",
+        "lua",
+        "luap",
+        "luau",
+        "json",
+        "jsonc",
+        "markdown",
+        "markdown_inline",
+        "yaml",
+        "toml",
+        "dockerfile",
+        "git_config",
+        "git_rebase",
+        "gitattributes",
+        "gitcommit",
+        "gitignore",
+      }
+      -- Автоматическое включение подсветки при открытии файла
+      vim.api.nvim_create_autocmd("FileType", {
+        callback = function(args)
+          pcall(vim.treesitter.start, args.buf)
+        end,
       })
     end,
 },
 ```
 
-После перезапуска neovim указанные в ensure_installed парсеры будут установлены автоматически.  
+Просмотр состояния tree-sitter, а так же установленных парсеров:  
+```bash
+:checkhealth nvim-treesitter
+```
+
+#### Информация о доступных парсерах
+
+Способ 1: Tree-sitter WIKI  
+
+[treesitter github page](https://github.com/tree-sitter/tree-sitter/wiki/List-of-parsers)  
+
+Способ 2: Через Telescope
+
+```lua
+-- Показать список всех доступных парсеров через Telescope
+vim.api.nvim_create_user_command("TSAvailable", function()
+  local ts = require("nvim-treesitter")
+
+  -- Множество установленных парсеров для быстрой проверки
+  local installed = {}
+  for _, lang in ipairs(ts.get_installed()) do
+    installed[lang] = true
+  end
+
+  local pickers = require("telescope.pickers")
+  local finders = require("telescope.finders")
+  local conf = require("telescope.config").values
+  local actions = require("telescope.actions")
+
+  pickers.new({}, {
+    prompt_title = "Available Tree-sitter Parsers (Read-Only)",
+    finder = finders.new_table({
+      results = ts.get_available(),
+      entry_maker = function(lang)
+        local display = installed[lang] and ("✓ " .. lang .. " (installed)") or ("  " .. lang)
+        return { value = lang, display = display, ordinal = lang }
+      end,
+    }),
+    sorter = conf.generic_sorter({}),
+    attach_mappings = function(prompt_bufnr)
+      actions.select_default:replace(function()
+        actions.close(prompt_bufnr)
+      end)
+      return true
+    end,
+  }):find()
+end, { desc = "Browse available Tree-sitter parsers" })
+```
+
+Способ 3: Через Noice
+
+```lua
+-- Показать список всех доступных парсеров через Noice
+vim.api.nvim_create_user_command("TSAvailable", function()
+    local ts = require("nvim-treesitter")
+    local installed = {}
+    for _, lang in ipairs(ts.get_installed()) do
+        installed[lang] = true
+    end
+
+    local pad = string.rep(" ", 4)
+    local lines = { "" }
+    for _, lang in ipairs(ts.get_available()) do
+        local status = installed[lang] and "✓ " or "  "
+        table.insert(lines, pad .. status .. lang)
+    end
+    table.insert(lines, "")
+
+    vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, {
+        title = "Tree-sitter Parsers",
+    })
+end, { desc = "Show available Tree-sitter parsers via Noice" })
+```
 
 ### Установка pyright, ruff и black
 
